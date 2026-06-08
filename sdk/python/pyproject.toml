@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cumulus-planner-sdk"
+version = "1.0.0"
+description = "Dependency-free Python client for the Cumulus Cloud Cost & Architecture Planner API."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["cumulus", "cloud-cost", "finops", "pricing", "sdk"]
+
+[tool.setuptools.packages.find]
+include = ["cumulus*"]

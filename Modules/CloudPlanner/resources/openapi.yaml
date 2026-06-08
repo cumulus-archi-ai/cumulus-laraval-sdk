@@ -1,0 +1,472 @@
+openapi: 3.0.3
+info:
+  title: Cumulus — Cloud Cost & Architecture Planner API
+  version: "1.0.0"
+  description: >
+    HTTP surface of the Cumulus planner (Laravel CloudPlanner module).
+
+    The JSON API (tag **Estimate API**) is the testable surface — these routes
+    use the `api` middleware (no CSRF), so you can drive them straight from the
+    "Try it out" button below.
+
+    The **Admin** routes use session cookies + a CSRF token and are not fully
+    exercisable from Swagger UI; they are documented for completeness.
+
+servers:
+  - url: "/"
+    description: This site (same origin as the docs)
+
+tags:
+  - name: Estimate API
+    description: Headless cost engine — JSON in, structured estimate out.
+  - name: Public pages
+    description: The planner UI shell and its static assets (HTML/CSS/JS).
+  - name: Admin
+    description: >
+      Rate-catalog administration. Session-authenticated (cookie) + CSRF;
+      not fully testable from Swagger UI.
+
+paths:
+  /cloud-planner/api/estimate:
+    post:
+      tags: [Estimate API]
+      summary: Price a workload
+      description: >
+        Runs the full cost model, commercial adjustments and a month-by-month
+        projection for one workload, returning a single structured estimate.
+        Rate-limited to 30 requests/minute.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlannerInput'
+            examples:
+              typical:
+                summary: A modest SaaS workload
+                value:
+                  fields:
+                    registered: 1000000
+                    mau: 400000
+                    dau: 120000
+                    concurrent: 5000
+                    rpm: 30
+                    util: 60
+                    readpct: 80
+                    peakfactor: 3
+                    region: use1
+                    egress: 2000
+                    objstore: 5000
+                    cache: 64
+                  components:
+                    - { type: api, share: 100, proc: 40, ram: 4, stack: node, arch: x86 }
+                  databases:
+                    - { engine: postgresql, mode: managed, size: 500, tier: ssd, ha: true }
+                  scenario: 1.0
+                  horizon_months: 12
+      responses:
+        '200':
+          description: Structured estimate
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Estimate'
+        '422':
+          description: Validation failed (e.g. too many components, out-of-range horizon)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '429':
+          description: Rate limit exceeded (30/min)
+
+  /cloud-planner/api/catalog:
+    get:
+      tags: [Estimate API]
+      summary: Pricing catalog for selectors
+      description: >
+        The effective rate catalog (config defaults merged with admin overrides)
+        the UI uses to build its selectors. Cached for one hour; rate-limited to
+        120 requests/minute.
+      responses:
+        '200':
+          description: Catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+
+  /cloud-planner:
+    get:
+      tags: [Public pages]
+      summary: Planner UI (HTML shell)
+      description: Serves the single-page planner with the current rates injected as `window.CUMULUS_RATES`.
+      responses:
+        '200':
+          description: HTML page
+          content:
+            text/html: {}
+
+  /cloud-planner/planner.css:
+    get:
+      tags: [Public pages]
+      summary: Planner stylesheet
+      responses:
+        '200':
+          description: CSS asset (cached 24h)
+          content:
+            text/css: {}
+
+  /cloud-planner/planner.js:
+    get:
+      tags: [Public pages]
+      summary: Planner engine script
+      responses:
+        '200':
+          description: JavaScript asset (cached 24h)
+          content:
+            application/javascript: {}
+
+  /cloud-planner/admin/login:
+    get:
+      tags: [Admin]
+      summary: Admin login form
+      responses:
+        '200': { description: HTML login form }
+    post:
+      tags: [Admin]
+      summary: Authenticate (session)
+      description: Form-encoded. On success redirects to the rate panel; sets the session cookie.
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                remember: { type: boolean }
+                _token: { type: string, description: CSRF token }
+      responses:
+        '302': { description: Redirect on success/failure }
+
+  /cloud-planner/admin/logout:
+    post:
+      tags: [Admin]
+      summary: End the admin session
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                _token: { type: string, description: CSRF token }
+      responses:
+        '302': { description: Redirect to login }
+
+  /cloud-planner/admin:
+    get:
+      tags: [Admin]
+      summary: Rate-catalog editor (HTML)
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200': { description: HTML rate editor }
+        '302': { description: Redirect to login if unauthenticated }
+        '403': { description: Authenticated but not an admin }
+
+  /cloud-planner/admin/rates:
+    post:
+      tags: [Admin]
+      summary: Save rate overrides
+      description: >
+        Form-encoded. Fields are `o[<token>]=<number>` where `<token>` is a
+        base64url-encoded `/`-path into the catalog (e.g. the token for
+        `rate/vcpu`, `models/4/in`, `regions/use1/m`). Values equal to the
+        config default remove the override.
+      security: [ { cookieAuth: [] } ]
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                _token: { type: string, description: CSRF token }
+                o:
+                  type: object
+                  additionalProperties: { type: number }
+                  description: token => numeric value
+      responses:
+        '302': { description: Redirect back to the editor with a status message }
+        '422': { description: A submitted value was non-numeric or negative }
+
+  /cloud-planner/admin/rates/reset:
+    post:
+      tags: [Admin]
+      summary: Reset all rates to defaults
+      description: Removes every override.
+      security: [ { cookieAuth: [] } ]
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                _token: { type: string, description: CSRF token }
+      responses:
+        '302': { description: Redirect back to the editor }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: cumulus_session
+      description: Laravel session cookie set after admin login.
+
+  schemas:
+    Component:
+      type: object
+      description: One service in the compute fleet.
+      properties:
+        name: { type: string, example: API }
+        type:
+          type: string
+          description: Application archetype.
+          enum: [web, api, data, rt, ai]
+          example: api
+        share: { type: number, description: Percent of total request traffic, example: 100 }
+        proc: { type: number, description: CPU-ms per request, example: 40 }
+        ram: { type: number, description: GB RAM per vCPU, example: 4 }
+        stack:
+          type: string
+          enum: [node, python, java, dotnet, go, ruby, other]
+          example: node
+        arch: { type: string, enum: [x86, arm], example: x86 }
+        hit: { type: number, description: Cache hit-rate percent, example: 0 }
+        async: { type: number, description: Async/offloaded share percent, example: 0 }
+        respsize: { type: number, description: Avg response size (KB), example: 50 }
+
+    Database:
+      type: object
+      description: One datastore in the data tier.
+      properties:
+        name: { type: string, example: Primary }
+        engine: { type: string, example: postgresql }
+        mode: { type: string, enum: [managed, self, serverless], example: managed }
+        size: { type: number, description: Stored size in GB, example: 500 }
+        tier: { type: string, enum: [ssd, iops, hdd], example: ssd }
+        iops: { type: number, example: 3000 }
+        ha: { type: boolean, example: true }
+        replicas: { type: boolean, example: false }
+        share: { type: number, example: 100 }
+
+    PlannerInput:
+      type: object
+      description: >
+        The workload payload. `fields` carries the scalar inputs by id; the
+        engine coerces them safely, so only the envelope shape is validated.
+      properties:
+        fields:
+          type: object
+          description: >
+            Scalar inputs keyed by id. Common keys: registered, mau, dau,
+            concurrent, rpm, util, readpct, peakfactor, sessionlen, sessions,
+            region, egress, objstore, cache, growth, dbgrowth, and the AI / DB
+            field ids. Up to 200 keys.
+          additionalProperties: { type: number }
+          example:
+            registered: 1000000
+            mau: 400000
+            dau: 120000
+            concurrent: 5000
+            rpm: 30
+            util: 60
+            region: use1
+        components:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Component' }
+        databases:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/Database' }
+        flags:
+          type: object
+          description: Security / feature toggles, e.g. { waf true, ddos false }.
+          additionalProperties: { type: boolean }
+        ai:
+          type: object
+          description: AI capability toggles, e.g. { rag true, rerank false }.
+          additionalProperties: { type: boolean }
+        compliance:
+          type: object
+          description: Selected compliance framework slugs, e.g. { soc2 true }.
+          additionalProperties: { type: boolean }
+        environments:
+          type: array
+          description: >
+            Enabled non-prod environment factors. Either a list of numeric
+            factors (e.g. [0.4, 0.7]) or objects { on bool, factor number }.
+          items: { type: number }
+          example: [0.4, 0.7]
+        scenario:
+          type: number
+          minimum: 0
+          maximum: 10
+          default: 1
+          description: Demand multiplier — <1 conservative, 1 base, >1 aggressive.
+        autoConc:
+          type: boolean
+          default: true
+          description: Auto-derive peak concurrency from the funnel.
+        horizon_months:
+          type: integer
+          minimum: 1
+          maximum: 240
+          default: 12
+
+    PerUnit:
+      type: object
+      properties:
+        per_dau: { type: number }
+        per_registered: { type: number }
+        per_1k_requests: { type: number }
+
+    Segment:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        color: { type: string }
+        val: { type: number }
+        pct: { type: number }
+
+    ValidationNotice:
+      type: object
+      properties:
+        level: { type: string, enum: [error, warning] }
+        fields:
+          type: array
+          items: { type: string }
+        message: { type: string }
+
+    Projection:
+      type: object
+      properties:
+        months: { type: integer, example: 12 }
+        monthly:
+          type: array
+          items: { type: number }
+          description: Net monthly cost for each month of the horizon.
+        cumulative:
+          type: array
+          items: { type: number }
+
+    Estimate:
+      type: object
+      properties:
+        currency: { type: string, example: USD }
+        summary:
+          type: object
+          properties:
+            monthly_net: { type: number }
+            annual_net: { type: number }
+            gross_monthly: { type: number }
+            scenario: { type: number }
+            scenario_label: { type: string, enum: [Conservative, Base, Aggressive] }
+            per_unit: { $ref: '#/components/schemas/PerUnit' }
+        categories:
+          type: object
+          description: Per-category monthly cost (compute, database, cache, …).
+          additionalProperties: { type: number }
+        breakdown:
+          type: array
+          description: Cost segments, largest first.
+          items: { $ref: '#/components/schemas/Segment' }
+        line_items:
+          type: object
+          additionalProperties: true
+        commercial:
+          type: object
+          additionalProperties: true
+        capacity:
+          type: object
+          properties:
+            rps: { type: number }
+            vcpu_provisioned: { type: number }
+            ram_gb: { type: number }
+            db_size_gb: { type: number }
+            log_gb: { type: number }
+            region: { type: string }
+            region_factor: { type: number }
+        components:
+          type: array
+          items: { type: object, additionalProperties: true }
+        databases:
+          type: array
+          items: { type: object, additionalProperties: true }
+        ai_breakdown:
+          type: object
+          additionalProperties: true
+        projection: { $ref: '#/components/schemas/Projection' }
+        validation:
+          type: array
+          items: { $ref: '#/components/schemas/ValidationNotice' }
+
+    Model:
+      type: object
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        in: { type: number, nullable: true, description: USD per 1M input tokens }
+        out: { type: number, nullable: true, description: USD per 1M output tokens }
+
+    Catalog:
+      type: object
+      properties:
+        currency: { type: string, example: USD }
+        rate:
+          type: object
+          additionalProperties: { type: number }
+        models:
+          type: array
+          items: { $ref: '#/components/schemas/Model' }
+        databases:
+          type: array
+          items: { type: object, additionalProperties: true }
+        db_modes: { type: object, additionalProperties: { type: number } }
+        cache_engines: { type: object, additionalProperties: { type: number } }
+        storage_tiers: { type: object, additionalProperties: { type: number } }
+        dr_strategies: { type: object, additionalProperties: { type: number } }
+        backup_frequencies: { type: object, additionalProperties: { type: number } }
+        support_plans: { type: object, additionalProperties: true }
+        compliance:
+          type: array
+          items: { type: object, additionalProperties: true }
+        sla: { type: object, additionalProperties: true }
+        regions:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              n: { type: string }
+              m: { type: number }
+        app_profiles: { type: object, additionalProperties: true }
+        stacks: { type: object, additionalProperties: { type: number } }
+        categories:
+          type: array
+          items: { type: object, additionalProperties: true }
+
+    ValidationError:
+      type: object
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }

@@ -1,0 +1,22 @@
+{
+    "name": "jahidularafat/cloud-planner",
+    "description": "Cumulus cloud cost & architecture planning module for Laravel.",
+    "type": "laravel-module",
+    "license": "MIT",
+    "authors": [
+        { "name": "Jahidul Arafat" }
+    ],
+    "require": {},
+    "autoload": {
+        "psr-4": {
+            "Modules\\CloudPlanner\\": "app/",
+            "Modules\\CloudPlanner\\Database\\Factories\\": "database/factories/",
+            "Modules\\CloudPlanner\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\CloudPlanner\\Tests\\": "tests/"
+        }
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "name": "CloudPlanner",
+    "alias": "cloud-planner",
+    "description": "Workload-driven cloud cost & architecture cost engine (Cumulus). Self-contained domain module: pricing catalog, cost model, commercial adjustments, projection, HTTP + API surface and the planner UI.",
+    "keywords": ["cloud-cost", "finops", "architecture", "estimator"],
+    "priority": 0,
+    "providers": [
+        "Modules\\CloudPlanner\\Providers\\CloudPlannerServiceProvider"
+    ],
+    "files": []
+}

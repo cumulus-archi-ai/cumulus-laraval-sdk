@@ -1,0 +1,29 @@
+{
+  "name": "cumulus-planner-sdk",
+  "version": "1.0.0",
+  "description": "Typed client for the Cumulus Cloud Cost & Architecture Planner API (works in Node and the browser).",
+  "license": "MIT",
+  "keywords": ["cumulus", "cloud-cost", "finops", "pricing", "sdk"],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "tsup": "^8.0.0",
+    "typescript": "^5.4.0"
+  },
+  "engines": { "node": ">=18" }
+}

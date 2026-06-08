@@ -1,0 +1,106 @@
+# =====================================================================
+# Cumulus — Cloud Cost & Architecture Planner
+# Root .gitignore — covers the Laravel app, the CloudPlanner module,
+# and all three SDKs (TypeScript / Python / PHP).
+# Patterns are recursive, so SDK build artifacts in sub-folders are
+# ignored everywhere while the SDK *source* stays tracked.
+# =====================================================================
+
+# ----- Laravel / PHP application -------------------------------------
+/vendor
+vendor/
+/node_modules
+node_modules/
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/logs/*.log
+/bootstrap/cache/*.php
+.phpunit.result.cache
+.phpunit.cache
+.phpactor.json
+auth.json
+Homestead.json
+Homestead.yaml
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+.env.backup
+.env.production
+
+# Local databases
+*.sqlite
+*.sqlite-journal
+/database/*.sqlite
+/database/*.sqlite-journal
+
+# nwidart/laravel-modules — keep module source, ignore its build/deps
+/Modules/*/vendor
+/Modules/*/node_modules
+/Modules/*/build
+
+# ----- Logs / debug --------------------------------------------------
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# =====================================================================
+# SDK build artifacts (source is tracked; builds/deps are not)
+# =====================================================================
+
+# ----- sdk/typescript (npm / tsup) -----------------------------------
+sdk/typescript/dist/
+sdk/typescript/node_modules/
+sdk/typescript/*.tgz
+sdk/typescript/*.tsbuildinfo
+sdk/typescript/.turbo/
+sdk/typescript/coverage/
+# generic equivalents (in case folders move)
+dist/
+*.tgz
+*.tsbuildinfo
+
+# ----- sdk/python (build / twine) ------------------------------------
+sdk/python/dist/
+sdk/python/build/
+sdk/python/*.egg-info/
+sdk/python/.eggs/
+sdk/python/.pytest_cache/
+sdk/python/.mypy_cache/
+sdk/python/.ruff_cache/
+sdk/python/.venv/
+# generic Python equivalents
+build/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# ----- sdk/php (Composer) --------------------------------------------
+sdk/php/vendor/
+sdk/php/composer.lock
+sdk/php/.phpunit.result.cache
+sdk/php/.phpunit.cache
+# NOTE: the application's own composer.lock IS committed (it's an app);
+# only the SDK library's lock file is ignored above.
+
+# =====================================================================
+# Editors / OS
+# =====================================================================
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

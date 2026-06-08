@@ -1,0 +1,21 @@
+{
+    "name": "cumulus/planner-sdk",
+    "description": "PHP client for the Cumulus Cloud Cost & Architecture Planner API.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["cumulus", "cloud-cost", "finops", "pricing", "sdk"],
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Cumulus\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}
